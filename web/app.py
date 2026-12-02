@@ -319,6 +319,37 @@ def items():
     return render_template("items.html", rows=rows)
 
 
+# ---------------------------------------------------------------------------
+# API publique
+# ---------------------------------------------------------------------------
+
+@app.route("/api/editions")
+def api_editions():
+    """Newsletters envoyées, une par date (la dernière envoyée), de la plus récente à la plus ancienne."""
+    from datetime import timezone
+
+    with session_scope() as s:
+        rows = s.scalars(
+            select(Newsletter)
+            .where(Newsletter.status == "sent")
+            .order_by(desc(Newsletter.date), desc(Newsletter.sent_at))
+        ).all()
+    editions = []
+    seen: set[str] = set()
+    for nl in rows:
+        if nl.date in seen:
+            continue
+        seen.add(nl.date)
+        editions.append({
+            "date": nl.date,
+            "subject": nl.subject,
+            "body": nl.body_text,
+            # sent_at est stocké en UTC naïf : on explicite le décalage
+            "sent_at": nl.sent_at.replace(tzinfo=timezone.utc).isoformat(),
+        })
+    return jsonify(editions)
+
+
 @app.route("/health")
 def health():
     return jsonify({"ok": True, "running": LOCK_FILE.exists()})

@@ -33,7 +33,7 @@ python -m mnews web              # interface web en local
 
 ## Interface web
 
-Flask, servie par Passenger (`passenger_wsgi.py`). Pages : newsletters (lecture, renvoi), sources (ajout, test, activation), articles collectés, journal des exécutions, génération manuelle. Accès par mot de passe (`ADMIN_PASSWORD`). Déclenchement par URL secrète : `/trigger?token=...&mode=send|preview`.
+Flask, servie par Passenger (`passenger_wsgi.py`). Pages : newsletters (lecture, renvoi), sources (ajout, test, activation), articles collectés, journal des exécutions, génération manuelle. Accès par mot de passe (`ADMIN_PASSWORD`). Déclenchement par URL secrète : `/trigger?token=...&mode=send|preview`. Point d'accès public (sans mot de passe) : `GET /api/editions` renvoie en JSON les newsletters envoyées, une par date (la dernière envoyée), de la plus récente à la plus ancienne (`date`, `subject`, `body`, `sent_at`).
 
 ## Installation locale (développement)
 
