@@ -18,13 +18,20 @@ from sqlalchemy import (
     create_engine,
     select,
 )
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, sessionmaker
 
 from mnews.config import settings
 
 
+# Les emojis des newsletters exigent utf8mb4 : sans ces options, MySQL crée
+# les tables dans le jeu de caractères par défaut du serveur (souvent latin1)
+# et chaque emoji est enregistré comme « ? ».
+MYSQL_TABLE_OPTIONS = {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"}
+
+
 class Base(DeclarativeBase):
-    pass
+    __table_args__ = MYSQL_TABLE_OPTIONS
 
 
 def utcnow() -> datetime:
@@ -72,7 +79,7 @@ class Item(Base):
     """Un article / post / dépôt collecté."""
 
     __tablename__ = "items"
-    __table_args__ = (UniqueConstraint("url_hash", name="uq_items_url_hash"),)
+    __table_args__ = (UniqueConstraint("url_hash", name="uq_items_url_hash"), MYSQL_TABLE_OPTIONS)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     source_id: Mapped[int] = mapped_column(ForeignKey("sources.id"), nullable=False, index=True)
@@ -128,7 +135,7 @@ class NewsletterItem(Base):
     """Lien newsletter <-> article utilisé (sert à ne pas se répéter)."""
 
     __tablename__ = "newsletter_items"
-    __table_args__ = (UniqueConstraint("newsletter_id", "item_id", name="uq_newsletter_item"),)
+    __table_args__ = (UniqueConstraint("newsletter_id", "item_id", name="uq_newsletter_item"), MYSQL_TABLE_OPTIONS)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     newsletter_id: Mapped[int] = mapped_column(ForeignKey("newsletters.id"), nullable=False, index=True)
@@ -186,12 +193,20 @@ _engine = None
 _SessionLocal = None
 
 
+def database_url(raw: str):
+    """Impose une connexion utf8mb4 à MySQL si l'URL ne précise pas de charset."""
+    url = make_url(raw)
+    if url.get_backend_name() == "mysql" and "charset" not in url.query:
+        url = url.update_query_dict({"charset": "utf8mb4"})
+    return url
+
+
 def get_engine():
     global _engine, _SessionLocal
     if _engine is None:
         settings.check_required("database_url")
         _engine = create_engine(
-            settings.database_url, pool_pre_ping=True, pool_recycle=280, future=True
+            database_url(settings.database_url), pool_pre_ping=True, pool_recycle=280, future=True
         )
         _SessionLocal = sessionmaker(bind=_engine, expire_on_commit=False)
     return _engine
